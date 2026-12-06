@@ -1,0 +1,23 @@
+.trueopen-provider-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.trueopen-provider-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.9em;
+    color: var(--SmartThemeBodyColor, inherit);
+}
+
+.trueopen-provider-label {
+    font-weight: 500;
+}
+
+.trueopen-provider-field select.text_pole {
+    width: 100%;
+    border-color: var(--SmartThemeBorderColor, currentColor);
+}

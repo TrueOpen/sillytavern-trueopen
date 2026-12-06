@@ -1,0 +1,17 @@
+{
+    "display_name": "TrueOpen.AI Provider",
+    "author": "TrueOpen.AI",
+    "version": "1.0.0",
+    "homePage": "https://github.com/TrueOpen/sillytavern-trueopen",
+    "js": "index.js",
+    "css": "style.css",
+    "loading_order": 100,
+    "auto_update": true,
+    "hooks": {
+        "activate": "onActivate",
+        "enable": "onActivate",
+        "disable": "onDisable",
+        "delete": "onDisable",
+        "clean": "onDisable"
+    }
+}
