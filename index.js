@@ -73,16 +73,26 @@ const CONTROLS = {
 };
 
 // ===== Per-request adjustments ===============================================
-const PASSTHROUGH_SAMPLING_KEYS = ['min_p', 'top_k', 'repetition_penalty'];
+const PASSTHROUGH_SAMPLING_MAP = [
+    { bodyKey: 'min_p', settingKey: 'min_p_openai', isActive: (v) => v > 0 },
+    { bodyKey: 'top_k', settingKey: 'top_k_openai', isActive: (v) => v > 0 },
+    { bodyKey: 'repetition_penalty', settingKey: 'repetition_penalty_openai', isActive: (v) => v > 0 && v !== 1 },
+];
 
 /**
  * Normalizes requests for vLLM-backed TrueOpen endpoints while preserving
  * SillyTavern open-weight sampling parameters (min_p, top_k, repetition_penalty).
  *
+ * SillyTavern's Custom source does not copy top_k_openai, min_p_openai, or
+ * repetition_penalty_openai onto the request object automatically, so we read
+ * active slider values from chatCompletionSettings and inject them via
+ * custom_include_body without overwriting explicit user overrides.
+ *
  * @param {object} request The Chat Completion request SillyTavern built
  * @param {object} settings This extension's saved settings
+ * @param {object} [chatSettings] SillyTavern's active chatCompletionSettings (oai_settings)
  */
-function adjustRequest(request, settings) {
+function adjustRequest(request, settings, chatSettings) {
     // vLLM rejects top_p === 0 (some SillyTavern presets use 0 to mean disabled).
     if (request.top_p === 0) {
         delete request.top_p;
@@ -93,19 +103,24 @@ function adjustRequest(request, settings) {
         delete request.stop;
     }
 
-    // Ensure open-weight sampling parameters stay intact when set by the user preset.
-    for (const key of PASSTHROUGH_SAMPLING_KEYS) {
-        const value = request[key];
+    // Forward active open-weight sampling parameters from request or chatCompletionSettings.
+    for (const { bodyKey, settingKey, isActive } of PASSTHROUGH_SAMPLING_MAP) {
+        let value = request[bodyKey];
+        if (typeof value !== 'number' || !Number.isFinite(value)) {
+            const raw = chatSettings?.[settingKey];
+            const parsed = typeof raw === 'number' ? raw : (typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN);
+            if (Number.isFinite(parsed)) {
+                value = parsed;
+            }
+        }
         if (typeof value === 'number' && Number.isFinite(value)) {
-            if (key === 'top_k' && value <= 0) {
-                delete request[key];
+            if (!isActive(value)) {
+                if (bodyKey === 'top_k' || bodyKey === 'min_p') {
+                    delete request[bodyKey];
+                }
                 continue;
             }
-            if (key === 'min_p' && value <= 0) {
-                delete request[key];
-                continue;
-            }
-            addBodyParameter(request, key, value);
+            addBodyParameter(request, bodyKey, value);
         }
     }
 
@@ -170,7 +185,7 @@ function addBodyParameter(request, name, value) {
  */
 function onRequestReady(request, context) {
     if (registration && context?.customProviderId === registration.id) {
-        adjustRequest(request, getSettings());
+        adjustRequest(request, getSettings(), SillyTavern.getContext().chatCompletionSettings);
     }
 }
 
