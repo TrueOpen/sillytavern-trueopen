@@ -157,8 +157,17 @@ let registration = null;
 
 function getSettings() {
     const { extensionSettings } = SillyTavern.getContext();
-    extensionSettings[SETTINGS_KEY] = { ...DEFAULT_SETTINGS, ...extensionSettings[SETTINGS_KEY] };
-    return extensionSettings[SETTINGS_KEY];
+    const existing = extensionSettings[SETTINGS_KEY];
+    // Preserve the existing object reference so input handlers and callers stay bound to it.
+    const saved = (existing && typeof existing === 'object' && !Array.isArray(existing))
+        ? existing
+        : (extensionSettings[SETTINGS_KEY] = {});
+    for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+        if (saved[key] === undefined) {
+            saved[key] = value;
+        }
+    }
+    return saved;
 }
 
 function isActive() {
@@ -214,7 +223,7 @@ function renderOwnInputs() {
         }
         select.value = settings[input.key];
         select.addEventListener('change', () => {
-            settings[input.key] = select.value;
+            getSettings()[input.key] = select.value;
             SillyTavern.getContext().saveSettingsDebounced();
         });
 
