@@ -175,17 +175,36 @@ function isActive() {
 }
 
 /**
- * Appends a YAML line to the request's Additional Parameters for this request only,
- * preserving any user-supplied Additional Parameters.
+ * Adds a body parameter to the request's Additional Parameters for this request only.
+ * A parameter the user already set wins.
+ *
+ * SillyTavern takes a YAML mapping or a list of mappings (JSON is YAML too) and merges the items deeply in order
+ * (applyAdditionalBodyParameters in src/additional-parameters.js). It refuses the request when the text is
+ * anything else (validateParameters in src/custom-auth.js). So the text is written back as a list: the user's
+ * items unchanged, then ours. Appending a line of text would make a list or JSON invalid. Text that is already
+ * invalid is left alone, so that the user sees SillyTavern's error about it.
  */
 function addBodyParameter(request, name, value) {
-    const existing = typeof request.custom_include_body === 'string' ? request.custom_include_body : '';
-    const keyPattern = new RegExp(`^\\s*${name}\\s*:`, 'm');
-    if (keyPattern.test(existing)) {
+    const items = parseParameters(request.custom_include_body);
+    if (!items || items.some((item) => Object.hasOwn(item, name))) {
         return;
     }
-    const line = `${name}: ${JSON.stringify(value)}`;
-    request.custom_include_body = [existing, line].filter(Boolean).join('\n');
+    request.custom_include_body = JSON.stringify([...items, { [name]: value }]);
+}
+
+/**
+ * @param {string|undefined} text Additional Parameters
+ * @returns {object[]|null} The mappings in the text, or null when SillyTavern would refuse it
+ */
+function parseParameters(text) {
+    let parsed;
+    try {
+        parsed = SillyTavern.libs.yaml.parse(text || '');
+    } catch {
+        return null;
+    }
+    const items = Array.isArray(parsed) ? parsed : [parsed ?? {}];
+    return items.every((item) => item && typeof item === 'object' && !Array.isArray(item)) ? items : null;
 }
 
 /**

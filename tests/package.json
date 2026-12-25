@@ -1,0 +1,6 @@
+{
+    "private": true,
+    "type": "module",
+    "scripts": { "test": "node --test" },
+    "devDependencies": { "yaml": "2.8.3" }
+}
